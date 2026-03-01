@@ -1,0 +1,39 @@
+{
+  "name": "yc-hackathon-2282026",
+  "version": "1.0.0",
+  "description": "��#\u0000 \u0000y\u0000c\u0000-\u0000h\u0000a\u0000c\u0000k\u0000a\u0000t\u0000h\u0000o\u0000n\u0000-\u00002\u00002\u00008\u00002\u00000\u00002\u00006\u0000\r\u0000 \u0000",
+  "main": "index.js",
+  "scripts": {
+    "dev": "nodemon --exec ts-node src/index.ts",
+    "start": "ts-node src/index.ts",
+    "build": "tsc",
+    "setup:vapi": "ts-node scripts/setup-vapi.ts",
+    "setup:vapi:list": "ts-node scripts/setup-vapi.ts list",
+    "setup:vapi:update": "ts-node scripts/setup-vapi.ts update",
+    "auth:google": "ts-node scripts/auth-google.ts"
+  },
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/ezazahamad2003/yc-hackathon-2282026.git"
+  },
+  "keywords": [],
+  "author": "",
+  "license": "ISC",
+  "bugs": {
+    "url": "https://github.com/ezazahamad2003/yc-hackathon-2282026/issues"
+  },
+  "homepage": "https://github.com/ezazahamad2003/yc-hackathon-2282026#readme",
+  "dependencies": {
+    "axios": "^1.13.6",
+    "dotenv": "^17.3.1",
+    "express": "^5.2.1",
+    "googleapis": "^171.4.0"
+  },
+  "devDependencies": {
+    "@types/express": "^5.0.6",
+    "@types/node": "^25.3.3",
+    "nodemon": "^3.1.14",
+    "ts-node": "^10.9.2",
+    "typescript": "^5.9.3"
+  }
+}
