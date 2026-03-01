@@ -2,14 +2,9 @@ import axios from "axios";
 import dotenv from "dotenv";
 dotenv.config();
 
-// ─── Supermemory Config ───────────────────────────────────────────────────────
-// Fill these in your .env once you have them from the Supermemory dashboard:
-//   SUPERMEMORY_API_KEY=<your key>
-//   SUPERMEMORY_BASE_URL=https://api.supermemory.ai  (or your custom endpoint)
-// ─────────────────────────────────────────────────────────────────────────────
-
-const BASE_URL = process.env.SUPERMEMORY_BASE_URL || "https://api.supermemory.ai";
-const API_KEY = process.env.SUPERMEMORY_API_KEY || "";
+// Supermemory v3 API
+const BASE_URL = (process.env.SUPERMEMORY_BASE_URL ?? "https://api.supermemory.ai").replace(/\/$/, "");
+const API_KEY = process.env.SUPERMEMORY_API_KEY ?? "";
 
 const client = axios.create({
   baseURL: BASE_URL,
@@ -17,6 +12,7 @@ const client = axios.create({
     Authorization: `Bearer ${API_KEY}`,
     "Content-Type": "application/json",
   },
+  timeout: 15000,
 });
 
 export interface MemorySearchResult {
@@ -27,75 +23,79 @@ export interface MemorySearchResult {
 }
 
 /**
- * Search Supermemory for context relevant to the user's query.
- * Returns the top results to be injected into the VAPI agent's response.
+ * Search Supermemory for context relevant to a query.
+ * Optionally scoped to a container (one per company).
  */
 export async function searchMemory(
   query: string,
+  containerSpace?: string,
   topK = 5
 ): Promise<MemorySearchResult[]> {
   if (!API_KEY) {
-    console.warn("[Supermemory] SUPERMEMORY_API_KEY not set — returning empty results");
+    console.warn("[Supermemory] No API key — returning empty");
     return [];
   }
-
   try {
-    const response = await client.post("/v1/search", {
-      query,
-      limit: topK,
-    });
+    const body: Record<string, unknown> = { query, limit: topK };
+    if (containerSpace) body.containerTags = [containerSpace];
 
-    // Normalise response shape — adjust field names if Supermemory changes their schema
-    const results: MemorySearchResult[] = (response.data?.results ?? response.data ?? []).map(
-      (r: any) => ({
-        id: r.id ?? r._id ?? "",
-        content: r.content ?? r.text ?? r.document ?? "",
-        score: r.score ?? r.similarity ?? 0,
-        metadata: r.metadata ?? {},
-      })
-    );
+    const res = await client.post("/v3/search", body);
+    const raw: any[] = res.data?.results ?? res.data ?? [];
 
-    console.log(`[Supermemory] Search "${query}" → ${results.length} results`);
-    return results;
+    return raw.map((r) => ({
+      id: r.id ?? "",
+      content: r.content ?? r.text ?? r.document ?? "",
+      score: r.score ?? 0,
+      metadata: r.metadata ?? {},
+    }));
   } catch (err: any) {
-    console.error("[Supermemory] Search failed:", err?.response?.data ?? err.message);
+    console.error("[Supermemory] Search error:", err?.response?.data ?? err.message);
     return [];
   }
 }
 
 /**
- * Add a memory document to Supermemory (e.g. from onboarding, docs, etc.)
+ * Add content to Supermemory.
+ * Use containerSpace to isolate each company's knowledge.
  */
 export async function addMemory(
   content: string,
+  containerSpace?: string,
   metadata: Record<string, unknown> = {}
 ): Promise<string | null> {
   if (!API_KEY) {
-    console.warn("[Supermemory] SUPERMEMORY_API_KEY not set — skipping add");
+    console.warn("[Supermemory] No API key — skipping add");
     return null;
   }
-
   try {
-    const response = await client.post("/v1/memories", {
-      content,
-      metadata,
-    });
+    const body: Record<string, unknown> = { content, metadata };
+    if (containerSpace) body.containerTags = [containerSpace];
 
-    const id = response.data?.id ?? response.data?._id ?? null;
-    console.log(`[Supermemory] Added memory id=${id}`);
+    const res = await client.post("/v3/memories", body);
+    const id = res.data?.id ?? res.data?._id ?? null;
+    console.log(`[Supermemory] Added memory id=${id} space=${containerSpace}`);
     return id;
   } catch (err: any) {
-    console.error("[Supermemory] Add failed:", err?.response?.data ?? err.message);
+    console.error("[Supermemory] Add error:", err?.response?.data ?? err.message);
     return null;
   }
 }
 
 /**
- * Format search results into a concise context block for injection into the agent prompt.
+ * Bulk-ingest an array of text chunks (e.g. scraped website content).
  */
-export function formatContextBlock(results: MemorySearchResult[]): string {
-  if (results.length === 0) return "";
+export async function bulkAddMemory(
+  chunks: string[],
+  containerSpace: string,
+  metadata: Record<string, unknown> = {}
+): Promise<void> {
+  console.log(`[Supermemory] Bulk adding ${chunks.length} chunks to space=${containerSpace}`);
+  for (const chunk of chunks) {
+    await addMemory(chunk, containerSpace, metadata);
+  }
+}
 
-  const lines = results.map((r, i) => `[${i + 1}] ${r.content.trim()}`);
-  return `Relevant knowledge:\n${lines.join("\n\n")}`;
+export function formatContextBlock(results: MemorySearchResult[]): string {
+  if (!results.length) return "";
+  return "Relevant knowledge:\n" + results.map((r, i) => `[${i + 1}] ${r.content.trim()}`).join("\n\n");
 }

@@ -23,3 +23,13 @@ Thumbs.db
 # Editor
 .vscode/
 *.swp
+
+# Next.js
+frontend/.next/
+frontend/out/
+
+# Local env
+frontend/.env.local
+
+# Data (local JSON storage — not committed)
+data/

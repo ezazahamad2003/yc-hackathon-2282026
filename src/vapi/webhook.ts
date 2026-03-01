@@ -87,7 +87,7 @@ export async function handleVapiWebhook(req: Request, res: Response) {
 async function handleSearchMemory(args: { query: string }): Promise<string> {
   if (!args.query) return "No query provided.";
 
-  const memories = await searchMemory(args.query, 5);
+  const memories = await searchMemory(args.query, undefined, 5);
   if (memories.length === 0) {
     return "I don't have specific information about that in my knowledge base.";
   }
